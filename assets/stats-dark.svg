@@ -372,6 +372,7 @@
   <rect x="823" y="41" width="14" height="14" rx="3.4" fill="#181426"/>
   <rect class="e_31" x="823" y="60" width="14" height="14" rx="3.4" fill="#522ec4"/>
   <rect x="823" y="79" width="14" height="14" rx="3.4" fill="#181426"/>
+  <rect x="823" y="98" width="14" height="14" rx="3.4" fill="#181426"/>
 
   <!-- 紫色贪吃蛇 -->
   <g class="snk_5">
@@ -398,7 +399,7 @@
         </g>
 
   <!-- 极简统计与紫色阶 -->
-  <text x="44" y="170" font-family="'SFMono-Regular', ui-monospace, Consolas, 'Liberation Mono', Menlo, monospace" font-size="11.5" font-weight="600" fill="#a78bfa">280</text>
+  <text x="44" y="170" font-family="'SFMono-Regular', ui-monospace, Consolas, 'Liberation Mono', Menlo, monospace" font-size="11.5" font-weight="600" fill="#a78bfa">281</text>
   <g transform="translate(766, 161)">
     <rect x="0" y="0" width="11" height="11" rx="2.8" fill="#181426"/><rect x="15" y="0" width="11" height="11" rx="2.8" fill="#311f6b"/><rect x="30" y="0" width="11" height="11" rx="2.8" fill="#522ec4"/><rect x="45" y="0" width="11" height="11" rx="2.8" fill="#7c52f5"/><rect x="60" y="0" width="11" height="11" rx="2.8" fill="#c4b5fd"/>
   </g>
