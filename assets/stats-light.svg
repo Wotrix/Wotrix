@@ -373,6 +373,7 @@
   <rect class="e_31" x="823" y="60" width="14" height="14" rx="3.4" fill="#a78bfa"/>
   <rect x="823" y="79" width="14" height="14" rx="3.4" fill="#f3effc"/>
   <rect x="823" y="98" width="14" height="14" rx="3.4" fill="#f3effc"/>
+  <rect x="823" y="117" width="14" height="14" rx="3.4" fill="#f3effc"/>
 
   <!-- 紫色贪吃蛇 -->
   <g class="snk_5">
