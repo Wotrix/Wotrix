@@ -2,13 +2,13 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./assets/hero-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="./assets/hero-light.svg" />
-    <img alt="3.THREES" src="./assets/hero-light.svg" width="100%" />
+    <img alt="3threes" src="./assets/hero-light.svg" width="100%" />
   </picture>
 </p>
 
 <p align="center">
   ˗ˏˋ♡ˎˊ˗<br/>
-  泥嚎，我叫 3.threes，喜欢开发，听音乐，玩游戏
+  泥嚎，我叫 3threes，喜欢开发，听音乐，玩游戏
 </p>
 
 <p align="center">
@@ -33,7 +33,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./assets/stats-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="./assets/stats-light.svg" />
-    <img alt="3.threes Contributions" src="./assets/stats-light.svg" width="100%" />
+    <img alt="3threes Contributions" src="./assets/stats-light.svg" width="100%" />
   </picture>
 </p>
 
@@ -41,6 +41,4 @@
   <img src="./assets/coding-cat.gif" alt="coding cat" height="102" />
   &nbsp;&nbsp;
   <img src="./assets/pixel-coffee.gif" alt="coffee" height="102" />
-  &nbsp;&nbsp;
-  <img src="./assets/cute-cat.gif" alt="cute cat" height="102" />
 </p>

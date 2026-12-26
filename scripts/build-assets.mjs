@@ -242,7 +242,7 @@ function renderHero(t) {
   const waveFront =
     "M 0 218 C 240 202, 490 232, 720 216 C 800 211, 845 214, 880 218 C 1120 202, 1370 232, 1600 216 C 1680 211, 1725 214, 1760 218 L 1760 255 L 0 255 Z";
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="none" role="img" aria-label="3.THREES">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="none" role="img" aria-label="3threes">
   <defs>
     <linearGradient id="${uid}_bg" x1="0" y1="0" x2="${w}" y2="${h}" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="${t.mode === "dark" ? "#221059" : "#3f19b5"}"/>
@@ -290,9 +290,9 @@ function renderHero(t) {
     <!-- 中心柔和托底 -->
     <rect width="${w}" height="${h}" fill="url(#${uid}_vignette)"/>
 
-    <!-- 居中超大 3.THREES -->
+    <!-- 居中超大 3threes -->
     <g filter="url(#${uid}_titleShadow)">
-      <text x="440" y="138" text-anchor="middle" font-family="${FONT_DISPLAY}" font-size="80" font-weight="900" letter-spacing="6" fill="${t.bannerText}">3.THREES</text>
+      <text x="440" y="138" text-anchor="middle" font-family="${FONT_DISPLAY}" font-size="82" font-weight="900" letter-spacing="4" fill="${t.bannerText}">3threes</text>
     </g>
 
     <!-- 底部轻柔波浪过渡 -->
@@ -488,7 +488,7 @@ function renderTechStack(t, iconCache) {
 
   const totalH = y + 4;
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${totalH}" viewBox="0 0 ${w} ${totalH}" fill="none" role="img" aria-label="3.threes 技术栈">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${totalH}" viewBox="0 0 ${w} ${totalH}" fill="none" role="img" aria-label="3threes 技术栈">
   <rect x="0.5" y="0.5" width="${w - 1}" height="${totalH - 1}" rx="14" fill="${t.surface}" stroke="${t.border}" stroke-width="1"/>
   ${elements.join("\n  ")}
 </svg>`;

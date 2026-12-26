@@ -392,7 +392,6 @@ def main():
     body_open, tail_im = split_body_and_tail(base_im)
     body_blink = make_blink_body(body_open)
 
-    build_cute_cat(body_open, body_blink, tail_im)
     build_coding_cat(body_open, body_blink, tail_im)
     build_pixel_coffee()
 
