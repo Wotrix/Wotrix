@@ -5,7 +5,7 @@ import { THEMES, FONT_MONO, escXml } from "./theme.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ASSETS_DIR = path.resolve(__dirname, "..", "assets");
-const USERNAME = process.env.GITHUB_USERNAME || "3threes";
+const USERNAME = process.env.GITHUB_USERNAME || "3-threes";
 const TOKEN = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || "";
 const WEEK_COUNT = 42;
 const ROWS = 7;

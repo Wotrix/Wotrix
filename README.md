@@ -18,7 +18,7 @@
 <br/>
 
 <p align="center">
-  <a href="https://github.com/3threes/TongjiaIME" target="_blank" rel="noopener noreferrer"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/card-tongjia-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./assets/card-tongjia-light.svg" /><img alt="桐家输入法" src="./assets/card-tongjia-light.svg" width="49%" /></picture></a>&nbsp;<a href="https://github.com/3threes/Tongzip" target="_blank" rel="noopener noreferrer"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/card-tongzip-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./assets/card-tongzip-light.svg" /><img alt="TongZip" src="./assets/card-tongzip-light.svg" width="49%" /></picture></a>
+  <a href="https://github.com/3-threes/TongjiaIME" target="_blank" rel="noopener noreferrer"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/card-tongjia-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./assets/card-tongjia-light.svg" /><img alt="桐家输入法" src="./assets/card-tongjia-light.svg" width="49%" /></picture></a>&nbsp;<a href="https://github.com/3-threes/Tongzip" target="_blank" rel="noopener noreferrer"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/card-tongzip-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./assets/card-tongzip-light.svg" /><img alt="TongZip" src="./assets/card-tongzip-light.svg" width="49%" /></picture></a>
 </p>
 
 <p align="center">
