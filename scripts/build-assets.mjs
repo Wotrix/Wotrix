@@ -262,7 +262,7 @@ function renderHero(t) {
   const waveFront =
     "M 0 218 C 240 202, 490 232, 720 216 C 800 211, 845 214, 880 218 C 1120 202, 1370 232, 1600 216 C 1680 211, 1725 214, 1760 218 L 1760 255 L 0 255 Z";
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="none" role="img" aria-label="3threes">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="none" role="img" aria-label="333">
   <defs>
     <linearGradient id="${uid}_bg" x1="0" y1="0" x2="${w}" y2="${h}" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="${t.mode === "dark" ? "#221059" : "#3f19b5"}"/>
@@ -310,9 +310,9 @@ function renderHero(t) {
     <!-- 中心柔和托底 -->
     <rect width="${w}" height="${h}" fill="url(#${uid}_vignette)"/>
 
-    <!-- 居中超大 3threes -->
+    <!-- 居中超大 333 -->
     <g filter="url(#${uid}_titleShadow)">
-      <text x="440" y="138" text-anchor="middle" font-family="${FONT_DISPLAY}" font-size="82" font-weight="900" letter-spacing="4" fill="${t.bannerText}">3threes</text>
+      <text x="440" y="142" text-anchor="middle" font-family="${FONT_DISPLAY}" font-size="94" font-weight="900" letter-spacing="12" fill="${t.bannerText}">333</text>
     </g>
 
     <!-- 底部轻柔波浪过渡 -->
@@ -522,77 +522,15 @@ function renderTechStack(t, iconCache) {
 </svg>`;
 }
 
-async function fetchLatestReleaseTag(repo) {
-  const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || "";
-  try {
-    if (token) {
-      const res = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "User-Agent": "3threes-Profile-Builder",
-        },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data?.tag_name) return data.tag_name;
-      }
-      return null;
-    }
-    // 无 Token 时通过 GitHub 公开 /releases/latest 重定向稳定获取（不消耗 API 额度）
-    const res = await fetch(`https://github.com/${repo}/releases/latest`, {
-      headers: { "User-Agent": "Mozilla/5.0" },
-      redirect: "follow",
-    });
-    const m = res.url.match(/\/releases\/tag\/([^/?#]+)/);
-    return m ? decodeURIComponent(m[1]) : null;
-  } catch {
-    return null;
-  }
-}
-
 async function main() {
   ensureDir(ASSETS_DIR);
-  const tongzipIconUri = `data:image/png;base64,${fs
-    .readFileSync(path.join(ASSETS_DIR, "tongzip-icon-128.png"))
-    .toString("base64")}`;
-  const tongjiaIconUri = `data:image/png;base64,${fs
-    .readFileSync(path.join(ASSETS_DIR, "tongjia-icon-128.png"))
-    .toString("base64")}`;
   const iconCache = JSON.parse(
     fs.readFileSync(path.join(__dirname, "icons-cache.json"), "utf8")
   );
 
-  const [tongjiaTag, tongzipTag] = await Promise.all([
-    fetchLatestReleaseTag("3-threes/TongjiaIME"),
-    fetchLatestReleaseTag("3-threes/Tongzip"),
-  ]);
-  console.log(`Latest releases -> TongjiaIME: ${tongjiaTag || "(none)"}, TongZip: ${tongzipTag || "(none)"}`);
-
   for (const mode of ["dark", "light"]) {
     const t = THEMES[mode];
     fs.writeFileSync(path.join(ASSETS_DIR, `hero-${mode}.svg`), renderHero(t), "utf8");
-    fs.writeFileSync(
-      path.join(ASSETS_DIR, `card-tongjia-${mode}.svg`),
-      renderProjectCard(t, {
-        title: "桐家输入法",
-        desc: "现代开源中文与语音输入法",
-        iconDataUri: tongjiaIconUri,
-        langColor: mode === "dark" ? "#fb923c" : "#ea580c",
-        badgeText: tongjiaTag || "Rust",
-      }),
-      "utf8"
-    );
-    fs.writeFileSync(
-      path.join(ASSETS_DIR, `card-tongzip-${mode}.svg`),
-      renderProjectCard(t, {
-        title: "TongZip",
-        desc: "Windows 现代压缩包管理器",
-        iconDataUri: tongzipIconUri,
-        langColor: mode === "dark" ? "#60a5fa" : "#2563eb",
-        badgeText: tongzipTag || "TypeScript",
-      }),
-      "utf8"
-    );
     fs.writeFileSync(
       path.join(ASSETS_DIR, `email-${mode}.svg`),
       renderEmailPill(t),
@@ -610,7 +548,7 @@ async function main() {
     );
   }
 
-  console.log("3threes hero, live-version cards, pills, and authentic tech stack generated.");
+  console.log("333 hero, pills, and authentic tech stack generated.");
 }
 
 main();
