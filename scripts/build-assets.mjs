@@ -13,6 +13,26 @@ function ensureDir(dir) {
 // 真实高级代码语料库（C++17 / TypeScript / PyTorch / Rust / GLSL，每次生成随机洗牌）
 const CODE_SNIPPETS = [
   [
+    { t: "pub fn ", k: "kw" },
+    { t: "rerank_lattice", k: "fn" },
+    { t: "<const ", k: "op" },
+    { t: "K", k: "num" },
+    { t: ": usize>(beam: &[", k: "op" },
+    { t: "Candidate", k: "ty" },
+    { t: "]) -> ", k: "op" },
+    { t: "SmallVec", k: "ty" },
+    { t: "<[Score; K]>", k: "op" },
+  ],
+  [
+    { t: "pub fn ", k: "kw" },
+    { t: "mixAudio", k: "fn" },
+    { t: "(comptime ", k: "kw" },
+    { t: "T", k: "ty" },
+    { t: ": type, out: []T, gain: ", k: "op" },
+    { t: "f32", k: "ty" },
+    { t: ") void { @setFloatMode(.optimized); }", k: "op" },
+  ],
+  [
     { t: "template", k: "kw" },
     { t: "<typename ", k: "op" },
     { t: "ScoreFn", k: "ty" },
@@ -302,18 +322,26 @@ function renderHero(t) {
 </svg>`;
 }
 
-// 2. 极简项目双列对称卡片工厂（432×92，两张并排与 880px 上下模块精准齐边）
-function renderProjectCard(t, { title, desc, iconDataUri }) {
+// 2. 极简项目双列对称卡片工厂（432×92，右上角克制呈现语言色点 + 实时最新 Release 版本号）
+function renderProjectCard(t, { title, desc, iconDataUri, langColor, badgeText }) {
   const w = 432;
   const h = 92;
+
+  const badgeMarkup = badgeText
+    ? `<g transform="translate(${w - 46}, 26)">
+        <circle cx="${-(badgeText.length * 6.4 + 8)}" cy="-3.5" r="3" fill="${langColor}"/>
+        <text x="0" y="0" text-anchor="end" font-family="${FONT_MONO}" font-size="10.5" font-weight="500" fill="${t.textMuted}">${escXml(badgeText)}</text>
+      </g>`
+    : "";
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="none" role="img" aria-label="${escXml(title)}">
   <rect x="0.5" y="0.5" width="${w - 1}" height="${h - 1}" rx="14" fill="${t.surface}" stroke="${t.border}" stroke-width="1"/>
   <image href="${iconDataUri}" x="18" y="20" width="52" height="52" preserveAspectRatio="xMidYMid meet"/>
   <text x="84" y="42" font-family="${FONT_SANS}" font-size="17.5" font-weight="700" letter-spacing="-0.2" fill="${t.textPrimary}">${escXml(title)}</text>
   <text x="84" y="64" font-family="${FONT_SANS}" font-size="12.5" fill="${t.textSecondary}">${escXml(desc)}</text>
-  <g transform="translate(${w - 34}, 39)">
-    <path d="M 2 12 L 12 2 M 5 2 L 12 2 L 12 9" stroke="${t.textMuted}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  ${badgeMarkup}
+  <g transform="translate(${w - 32}, 17)">
+    <path d="M 2 10 L 10 2 M 4.5 2 L 10 2 L 10 7.5" stroke="${t.textMuted}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
 </svg>`;
 }
@@ -494,7 +522,35 @@ function renderTechStack(t, iconCache) {
 </svg>`;
 }
 
-function main() {
+async function fetchLatestReleaseTag(repo) {
+  const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || "";
+  try {
+    if (token) {
+      const res = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "User-Agent": "3threes-Profile-Builder",
+        },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.tag_name) return data.tag_name;
+      }
+      return null;
+    }
+    // 无 Token 时通过 GitHub 公开 /releases/latest 重定向稳定获取（不消耗 API 额度）
+    const res = await fetch(`https://github.com/${repo}/releases/latest`, {
+      headers: { "User-Agent": "Mozilla/5.0" },
+      redirect: "follow",
+    });
+    const m = res.url.match(/\/releases\/tag\/([^/?#]+)/);
+    return m ? decodeURIComponent(m[1]) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function main() {
   ensureDir(ASSETS_DIR);
   const tongzipIconUri = `data:image/png;base64,${fs
     .readFileSync(path.join(ASSETS_DIR, "tongzip-icon-128.png"))
@@ -506,6 +562,12 @@ function main() {
     fs.readFileSync(path.join(__dirname, "icons-cache.json"), "utf8")
   );
 
+  const [tongjiaTag, tongzipTag] = await Promise.all([
+    fetchLatestReleaseTag("3-threes/TongjiaIME"),
+    fetchLatestReleaseTag("3-threes/Tongzip"),
+  ]);
+  console.log(`Latest releases -> TongjiaIME: ${tongjiaTag || "(none)"}, TongZip: ${tongzipTag || "(none)"}`);
+
   for (const mode of ["dark", "light"]) {
     const t = THEMES[mode];
     fs.writeFileSync(path.join(ASSETS_DIR, `hero-${mode}.svg`), renderHero(t), "utf8");
@@ -515,6 +577,8 @@ function main() {
         title: "桐家输入法",
         desc: "现代开源中文与语音输入法",
         iconDataUri: tongjiaIconUri,
+        langColor: mode === "dark" ? "#fb923c" : "#ea580c",
+        badgeText: tongjiaTag || "Rust",
       }),
       "utf8"
     );
@@ -524,6 +588,8 @@ function main() {
         title: "TongZip",
         desc: "Windows 现代压缩包管理器",
         iconDataUri: tongzipIconUri,
+        langColor: mode === "dark" ? "#60a5fa" : "#2563eb",
+        badgeText: tongzipTag || "TypeScript",
       }),
       "utf8"
     );
@@ -544,7 +610,7 @@ function main() {
     );
   }
 
-  console.log("3.THREES hero, TongjiaIME & TongZip cards, pills, and authentic tech stack generated.");
+  console.log("3threes hero, live-version cards, pills, and authentic tech stack generated.");
 }
 
 main();

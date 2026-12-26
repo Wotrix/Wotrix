@@ -387,13 +387,129 @@ def build_pixel_coffee():
     print(f"Generated {out_gif} ({out_gif.stat().st_size} bytes)")
 
 
+# 4. 同本尊「趴在电脑前打盹冒 zZz」动图（连续 3 天无提交时自动切换）
+def draw_pixel_z(draw, x, y, s, col):
+    """用柔和手绘粗笔触画一个可爱的小写 z"""
+    draw.rounded_rectangle([x, y, x + s, y + max(2, s // 4)], radius=1, fill=col)
+    draw.line([(x + s - 1, y + 1), (x + 1, y + s - 1)], fill=col, width=max(2, s // 3))
+    draw.rounded_rectangle([x, y + s - max(2, s // 4), x + s, y + s], radius=1, fill=col)
+
+
+def build_sleeping_cat(body_blink, tail_im):
+    # 慢悠悠的呼吸节奏（8 帧，每帧 320ms）
+    specs = [
+        # (tail_ang, breathe_y, z_phase, dur)
+        (-2.0, 0, 0, 320),
+        ( 0.0, 1, 1, 320),
+        ( 2.5, 2, 2, 340),
+        ( 4.0, 2, 3, 340),
+        ( 2.0, 1, 4, 320),
+        ( 0.0, 0, 5, 320),
+        (-2.5, 0, 6, 320),
+        (-3.5, 0, 7, 320),
+    ]
+    frames, durations = [], []
+    for ang, by, zp, dur in specs:
+        comp = compose_cat(
+            body_blink,
+            tail_im,
+            tail_angle=ang,
+            bounce_y=by,
+            heart_offset=None,
+            out_size=(348, 232),
+            paste_xy=(66, 44),  # 微微趴低一点，更有打盹感
+        )
+        draw = ImageDraw.Draw(comp)
+        W, H = comp.size
+        desk_y = 212
+        # 同款桌面与熄屏待机的紫色小笔记本
+        draw.rounded_rectangle([10, desk_y, W - 10, desk_y + 13], radius=5, fill=DESK_COL, outline=OUTLINE_COL, width=4)
+        draw.rounded_rectangle([16, 138, 88, desk_y + 2], radius=10, fill=SCREEN_BG, outline=OUTLINE_COL, width=5)
+        # 待机屏保：一颗淡淡的紫色小月亮/呼吸微点
+        draw.ellipse([44, 166, 62, 184], fill=LAV_COL if zp % 4 < 2 else LAV_DARK)
+        draw.ellipse([50, 164, 66, 180], fill=SCREEN_BG)
+
+        # 键盘 + 两只软白小爪乖乖搭在键盘边休息
+        draw.rounded_rectangle([94, 194, 224, desk_y + 2], radius=7, fill=KEY_COL, outline=OUTLINE_COL, width=4)
+        for kx in range(106, 214, 14):
+            draw.rounded_rectangle([kx, 201, kx + 9, 208], radius=2, fill=SCREEN_BG)
+        draw.rounded_rectangle([114, 188, 144, 208], radius=11, fill=WHITE_COL, outline=OUTLINE_COL, width=5)
+        draw.rounded_rectangle([176, 188, 206, 208], radius=11, fill=WHITE_COL, outline=OUTLINE_COL, width=5)
+
+        # 缓缓飘升的淡紫 zZz 气泡
+        z_y_shift = (zp % 4) * 5
+        draw_pixel_z(draw, 196, 48 - z_y_shift, 10, CODE_A)
+        if zp >= 1:
+            draw_pixel_z(draw, 212, 32 - z_y_shift, 13, LAV_COL)
+        if zp >= 2:
+            draw_pixel_z(draw, 230, 14 - z_y_shift, 16, CODE_B)
+
+        frames.append(to_gif_frame(comp, target_h=102))
+        durations.append(dur)
+
+    out_gif = ASSETS_DIR / "sleeping-cat.gif"
+    frames[0].save(
+        out_gif,
+        save_all=True,
+        append_images=frames[1:],
+        duration=durations,
+        loop=0,
+        disposal=2,
+        transparency=0,
+    )
+    print(f"Generated {out_gif} ({out_gif.stat().st_size} bytes)")
+
+
+# 5. 512×512 紫耳小猫专属高清 GitHub 头像（同主页电光紫→薰衣草紫梦幻底）
+def build_purple_avatar(base_im):
+    size = 512
+    # 构造细腻斜向紫色渐变 + 中心柔和薰衣草光晕
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32) / size
+    t = np.clip(xx * 0.55 + yy * 0.45, 0.0, 1.0)
+    # 深电光紫 #4520b8 -> 柔薰衣草紫 #7c4dff
+    r = 69 * (1 - t) + 124 * t
+    g = 32 * (1 - t) + 77 * t
+    b = 184 * (1 - t) + 255 * t
+
+    # 中心轻柔径向提亮（衬托白色小猫轮廓）
+    dist = np.sqrt((xx - 0.5) ** 2 + (yy - 0.52) ** 2)
+    glow = np.clip(1.0 - dist / 0.52, 0.0, 1.0) ** 2
+    r = np.clip(r + glow * 58, 0, 255)
+    g = np.clip(g + glow * 46, 0, 255)
+    b = np.clip(b + glow * 42, 0, 255)
+
+    bg_arr = np.stack([r, g, b, np.full_like(r, 255)], axis=-1).astype(np.uint8)
+    canvas = Image.fromarray(bg_arr, "RGBA")
+
+    # 缩放原画小猫至宽度 380px（留足 GitHub 圆形裁切安全边距，耳朵和胖尾巴完整露出！）
+    cat_w = 376
+    cat_h = int(round(base_im.height * (cat_w / base_im.width)))
+    cat_scaled = base_im.resize((cat_w, cat_h), Image.Resampling.LANCZOS)
+
+    # 柔和暗紫投影让小猫有立体悬浮感
+    shadow_alpha = cat_scaled.split()[3].point(lambda a: int(a * 0.28))
+    shadow = Image.new("RGBA", cat_scaled.size, (28, 12, 74, 255))
+    shadow.putalpha(shadow_alpha)
+
+    px = (size - cat_w) // 2 + 8
+    py = (size - cat_h) // 2 + 12
+    canvas.alpha_composite(shadow, (px, py + 10))
+    canvas.alpha_composite(cat_scaled, (px, py))
+
+    out_path = ASSETS_DIR.parent / "avatar-3threes.png"
+    canvas.convert("RGB").save(out_path, optimize=True)
+    print(f"Generated avatar: {out_path} ({out_path.stat().st_size} bytes)")
+
+
 def main():
     base_im = extract_or_load_base_cat()
     body_open, tail_im = split_body_and_tail(base_im)
     body_blink = make_blink_body(body_open)
 
     build_coding_cat(body_open, body_blink, tail_im)
+    build_sleeping_cat(body_blink, tail_im)
     build_pixel_coffee()
+    build_purple_avatar(base_im)
 
 
 if __name__ == "__main__":

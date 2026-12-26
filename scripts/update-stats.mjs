@@ -326,6 +326,28 @@ function renderStatsSvg(t, data) {
 </svg>`;
 }
 
+// 根据最近 3 天真实提交活跃度自动切换敲代码猫 / 趴键盘打盹猫
+function syncCatMoodInReadme(weeks) {
+  const flatDays = weeks.flat().filter((d) => d && d.date);
+  if (!flatDays.length) return;
+  const lastThree = flatDays.slice(-3);
+  const isCoding = lastThree.some((d) => (d.level || 0) > 0);
+  const targetGif = isCoding ? "./assets/coding-cat.gif" : "./assets/sleeping-cat.gif";
+  const targetAlt = isCoding ? "coding cat" : "sleeping cat";
+
+  const readmePath = path.resolve(__dirname, "..", "README.md");
+  if (!fs.existsSync(readmePath)) return;
+  const raw = fs.readFileSync(readmePath, "utf8");
+  const updated = raw.replace(
+    /(<!-- CAT_MOOD_START -->)<img src="[^"]+" alt="[^"]+" height="102" \/>(<!-- CAT_MOOD_END -->)/,
+    `$1<img src="${targetGif}" alt="${targetAlt}" height="102" />$2`
+  );
+  if (updated !== raw) {
+    fs.writeFileSync(readmePath, updated, "utf8");
+  }
+  console.log(`Cat mood synced: ${isCoding ? "coding (active in last 3 days)" : "sleeping (resting)"}`);
+}
+
 async function main() {
   fs.mkdirSync(ASSETS_DIR, { recursive: true });
   let data;
@@ -356,6 +378,7 @@ async function main() {
     fs.writeFileSync(path.join(ASSETS_DIR, `stats-${mode}.svg`), svg, "utf8");
   }
 
+  syncCatMoodInReadme(data.weeks);
   console.log("Purple snake contribution heatmaps generated.");
 }
 

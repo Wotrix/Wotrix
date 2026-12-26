@@ -68,7 +68,7 @@
     .e_32 { animation: k_e_32 14.0s linear infinite; }
     @keyframes k_e_33 { 0%, 58.73% { fill: #a78bfa; } 59.18%, 95.5% { fill: #f3effc; } 99%, 100% { fill: #a78bfa; } }
     .e_33 { animation: k_e_33 14.0s linear infinite; }
-    @keyframes k_e_34 { 0%, 59.41% { fill: #a78bfa; } 59.86%, 95.5% { fill: #f3effc; } 99%, 100% { fill: #a78bfa; } }
+    @keyframes k_e_34 { 0%, 59.41% { fill: #6d3df0; } 59.86%, 95.5% { fill: #f3effc; } 99%, 100% { fill: #6d3df0; } }
     .e_34 { animation: k_e_34 14.0s linear infinite; }
     @keyframes snk_5 { 0.000% { transform: translate(63px, 136px); } 0.680% { transform: translate(44px, 136px); } 2.721% { transform: translate(44px, 79px); } 3.401% { transform: translate(44px, 79px); } 17.007% { transform: translate(424px, 79px); } 18.367% { transform: translate(424px, 117px); } 19.048% { transform: translate(405px, 117px); } 19.728% { transform: translate(405px, 136px); } 22.449% { transform: translate(405px, 60px); } 23.129% { transform: translate(424px, 60px); } 24.490% { transform: translate(424px, 22px); } 31.973% { transform: translate(633px, 22px); } 33.333% { transform: translate(633px, 60px); } 34.014% { transform: translate(652px, 60px); } 36.735% { transform: translate(652px, 136px); } 38.095% { transform: translate(614px, 136px); } 39.456% { transform: translate(614px, 98px); } 41.497% { transform: translate(671px, 98px); } 42.177% { transform: translate(671px, 79px); } 42.857% { transform: translate(690px, 79px); } 43.537% { transform: translate(690px, 60px); } 44.218% { transform: translate(709px, 60px); } 44.898% { transform: translate(709px, 41px); } 46.259% { transform: translate(671px, 41px); } 46.939% { transform: translate(671px, 22px); } 47.619% { transform: translate(652px, 22px); } 51.701% { transform: translate(766px, 22px); } 53.061% { transform: translate(766px, 60px); } 54.422% { transform: translate(804px, 60px); } 55.782% { transform: translate(804px, 98px); } 56.463% { transform: translate(823px, 98px); } 59.184% { transform: translate(823px, 22px); } 63.265% { transform: translate(823px, 136px); } 65.986% { transform: translate(747px, 136px); } 66.667% { transform: translate(747px, 117px); } 67.347% { transform: translate(728px, 117px); } 68.027% { transform: translate(728px, 98px); } 71.429% { transform: translate(823px, 98px); } 72.789% { transform: translate(823px, 136px); } 100.000% { transform: translate(63px, 136px); } }
     .snk_5 { animation: snk_5 14.0s linear infinite; }
@@ -380,7 +380,7 @@
   <rect class="e_32" x="823" y="79" width="14" height="14" rx="3.4" fill="#ddd6fe"/>
   <rect x="823" y="98" width="14" height="14" rx="3.4" fill="#f3effc"/>
   <rect class="e_33" x="823" y="117" width="14" height="14" rx="3.4" fill="#a78bfa"/>
-  <rect class="e_34" x="823" y="136" width="14" height="14" rx="3.4" fill="#a78bfa"/>
+  <rect class="e_34" x="823" y="136" width="14" height="14" rx="3.4" fill="#6d3df0"/>
 
   <!-- 紫色贪吃蛇 -->
   <g class="snk_5">
@@ -407,7 +407,7 @@
         </g>
 
   <!-- 极简统计与紫色阶 -->
-  <text x="44" y="170" font-family="'SFMono-Regular', ui-monospace, Consolas, 'Liberation Mono', Menlo, monospace" font-size="11.5" font-weight="600" fill="#633ae8">305</text>
+  <text x="44" y="170" font-family="'SFMono-Regular', ui-monospace, Consolas, 'Liberation Mono', Menlo, monospace" font-size="11.5" font-weight="600" fill="#633ae8">310</text>
   <g transform="translate(766, 161)">
     <rect x="0" y="0" width="11" height="11" rx="2.8" fill="#f3effc"/><rect x="15" y="0" width="11" height="11" rx="2.8" fill="#ddd6fe"/><rect x="30" y="0" width="11" height="11" rx="2.8" fill="#a78bfa"/><rect x="45" y="0" width="11" height="11" rx="2.8" fill="#6d3df0"/><rect x="60" y="0" width="11" height="11" rx="2.8" fill="#4520b8"/>
   </g>
