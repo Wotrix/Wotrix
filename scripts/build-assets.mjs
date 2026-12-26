@@ -242,7 +242,7 @@ function renderHero(t) {
   const waveFront =
     "M 0 218 C 240 202, 490 232, 720 216 C 800 211, 845 214, 880 218 C 1120 202, 1370 232, 1600 216 C 1680 211, 1725 214, 1760 218 L 1760 255 L 0 255 Z";
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="none" role="img" aria-label="WOTRIX">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="none" role="img" aria-label="3.THREES">
   <defs>
     <linearGradient id="${uid}_bg" x1="0" y1="0" x2="${w}" y2="${h}" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="${t.mode === "dark" ? "#221059" : "#3f19b5"}"/>
@@ -290,9 +290,9 @@ function renderHero(t) {
     <!-- 中心柔和托底 -->
     <rect width="${w}" height="${h}" fill="url(#${uid}_vignette)"/>
 
-    <!-- 居中超大 WOTRIX -->
+    <!-- 居中超大 3.THREES -->
     <g filter="url(#${uid}_titleShadow)">
-      <text x="440" y="138" text-anchor="middle" font-family="${FONT_DISPLAY}" font-size="80" font-weight="900" letter-spacing="7" fill="${t.bannerText}">WOTRIX</text>
+      <text x="440" y="138" text-anchor="middle" font-family="${FONT_DISPLAY}" font-size="80" font-weight="900" letter-spacing="6" fill="${t.bannerText}">3.THREES</text>
     </g>
 
     <!-- 底部轻柔波浪过渡 -->
@@ -302,17 +302,17 @@ function renderHero(t) {
 </svg>`;
 }
 
-// 2. 极简 TongZip 单卡（嵌入真实 icon.png）
-function renderTongZipCard(t, iconDataUri) {
-  const w = 520;
+// 2. 极简项目双列对称卡片工厂（432×92，两张并排与 880px 上下模块精准齐边）
+function renderProjectCard(t, { title, desc, iconDataUri }) {
+  const w = 432;
   const h = 92;
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="none" role="img" aria-label="TongZip">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="none" role="img" aria-label="${escXml(title)}">
   <rect x="0.5" y="0.5" width="${w - 1}" height="${h - 1}" rx="14" fill="${t.surface}" stroke="${t.border}" stroke-width="1"/>
-  <image href="${iconDataUri}" x="20" y="19" width="54" height="54" preserveAspectRatio="xMidYMid meet"/>
-  <text x="90" y="42" font-family="${FONT_SANS}" font-size="18.5" font-weight="700" letter-spacing="-0.2" fill="${t.textPrimary}">TongZip</text>
-  <text x="90" y="65" font-family="${FONT_SANS}" font-size="13" fill="${t.textSecondary}">Windows 现代压缩包管理器</text>
-  <g transform="translate(${w - 38}, 39)">
+  <image href="${iconDataUri}" x="18" y="20" width="52" height="52" preserveAspectRatio="xMidYMid meet"/>
+  <text x="84" y="42" font-family="${FONT_SANS}" font-size="17.5" font-weight="700" letter-spacing="-0.2" fill="${t.textPrimary}">${escXml(title)}</text>
+  <text x="84" y="64" font-family="${FONT_SANS}" font-size="12.5" fill="${t.textSecondary}">${escXml(desc)}</text>
+  <g transform="translate(${w - 34}, 39)">
     <path d="M 2 12 L 12 2 M 5 2 L 12 2 L 12 9" stroke="${t.textMuted}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
 </svg>`;
@@ -404,6 +404,7 @@ function inlineBrandIcon(rawSvg, idx, label, t) {
   }
 
   const monoColors = {
+    Rust: t.mode === "dark" ? "#fb923c" : "#c2410c",
     ONNX: t.mode === "dark" ? "#60a5fa" : "#005CED",
     Electron: t.mode === "dark" ? "#7dd3fc" : "#2b6cb0",
     "GitHub Actions": t.mode === "dark" ? "#60a5fa" : "#2088ff",
@@ -434,7 +435,7 @@ function renderTechStack(t, iconCache) {
     {
       title: "使用框架：",
       groups: [
-        ["TypeScript", "React", "Electron", "Vite", "Flutter", "Dart", "C++", "Python", "PyTorch", "ONNX", "Streamlit"],
+        ["Rust", "TypeScript", "React", "Electron", "Vite", "Flutter", "Dart", "C++", "Python", "PyTorch", "ONNX", "Streamlit"],
         ["Node.js", "CMake", "esbuild", "GitHub Actions"],
       ],
     },
@@ -487,7 +488,7 @@ function renderTechStack(t, iconCache) {
 
   const totalH = y + 4;
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${totalH}" viewBox="0 0 ${w} ${totalH}" fill="none" role="img" aria-label="Wotrix 技术栈">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${totalH}" viewBox="0 0 ${w} ${totalH}" fill="none" role="img" aria-label="3.threes 技术栈">
   <rect x="0.5" y="0.5" width="${w - 1}" height="${totalH - 1}" rx="14" fill="${t.surface}" stroke="${t.border}" stroke-width="1"/>
   ${elements.join("\n  ")}
 </svg>`;
@@ -495,9 +496,12 @@ function renderTechStack(t, iconCache) {
 
 function main() {
   ensureDir(ASSETS_DIR);
-  const iconPath = path.join(ASSETS_DIR, "tongzip-icon-128.png");
-  const iconBase64 = fs.readFileSync(iconPath).toString("base64");
-  const iconDataUri = `data:image/png;base64,${iconBase64}`;
+  const tongzipIconUri = `data:image/png;base64,${fs
+    .readFileSync(path.join(ASSETS_DIR, "tongzip-icon-128.png"))
+    .toString("base64")}`;
+  const tongjiaIconUri = `data:image/png;base64,${fs
+    .readFileSync(path.join(ASSETS_DIR, "tongjia-icon-128.png"))
+    .toString("base64")}`;
   const iconCache = JSON.parse(
     fs.readFileSync(path.join(__dirname, "icons-cache.json"), "utf8")
   );
@@ -506,8 +510,21 @@ function main() {
     const t = THEMES[mode];
     fs.writeFileSync(path.join(ASSETS_DIR, `hero-${mode}.svg`), renderHero(t), "utf8");
     fs.writeFileSync(
+      path.join(ASSETS_DIR, `card-tongjia-${mode}.svg`),
+      renderProjectCard(t, {
+        title: "桐家输入法",
+        desc: "Windows 开源中文与离线语音输入法",
+        iconDataUri: tongjiaIconUri,
+      }),
+      "utf8"
+    );
+    fs.writeFileSync(
       path.join(ASSETS_DIR, `card-tongzip-${mode}.svg`),
-      renderTongZipCard(t, iconDataUri),
+      renderProjectCard(t, {
+        title: "TongZip",
+        desc: "Windows 现代压缩包管理器",
+        iconDataUri: tongzipIconUri,
+      }),
       "utf8"
     );
     fs.writeFileSync(
@@ -527,7 +544,7 @@ function main() {
     );
   }
 
-  console.log("Real code-flow purple hero, TongZip card, email pill, and authentic tech stack generated.");
+  console.log("3.THREES hero, TongjiaIME & TongZip cards, pills, and authentic tech stack generated.");
 }
 
 main();

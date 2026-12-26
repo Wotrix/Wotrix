@@ -5,7 +5,7 @@ import { THEMES, FONT_MONO, escXml } from "./theme.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ASSETS_DIR = path.resolve(__dirname, "..", "assets");
-const USERNAME = process.env.GITHUB_USERNAME || "Wotrix";
+const USERNAME = process.env.GITHUB_USERNAME || "3threes";
 const TOKEN = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || "";
 const WEEK_COUNT = 42;
 const ROWS = 7;
@@ -34,7 +34,7 @@ async function fetchViaGraphQL(username, token) {
     headers: {
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
-      "User-Agent": "Wotrix-Profile-Stats",
+      "User-Agent": "3threes-Profile-Stats",
     },
     body: JSON.stringify({ query, variables: { login: username } }),
   });
@@ -304,7 +304,7 @@ function renderStatsSvg(t, data) {
     )
     .join("");
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="none" role="img" aria-label="Wotrix Purple Snake Contributions">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="none" role="img" aria-label="3.threes Purple Snake Contributions">
   <style>
     ${cellStyles.join("\n    ")}
     ${snakeStyles.join("\n    ")}

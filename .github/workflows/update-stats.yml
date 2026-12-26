@@ -24,7 +24,7 @@ jobs:
       - name: Generate stats SVGs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_USERNAME: Wotrix
+          GITHUB_USERNAME: 3threes
         run: node scripts/update-stats.mjs
 
       - name: Commit updated stats
