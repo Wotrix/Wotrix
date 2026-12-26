@@ -1,261 +1,232 @@
 from pathlib import Path
-from PIL import Image
+from collections import deque
+import math
+import numpy as np
+from PIL import Image, ImageDraw
 
 ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
+RAW_UPLOAD = Path(
+    r"C:\Users\Wotrix\.gemini\antigravity\brain\034d62e3-d33b-4114-8508-4b5d9af8a008\.user_uploaded\media_1798286413863_c390ffd3.jpg"
+)
+BASE_SPRITE_PATH = ASSETS_DIR / "cat-sprite-base.png"
 
-# 严格取色自用户上传的新小猫参考图（柔和灰紫描边 + 薰衣草紫毛 + 柔粉内耳/腮红）
-PALETTE = {
-    ".": (0, 0, 0, 0),            # 透明
-    "O": (132, 118, 162, 255),    # 柔灰紫像素描边（原图灵魂色调，深浅背景皆温柔清晰）
-    "E": (106, 94, 134, 255),     # 眼睛 / w 嘴深灰紫
-    "W": (253, 252, 255, 255),    # 纯白蓬松毛色
-    "V": (207, 194, 244, 255),    # 薰衣草紫耳朵 / 背毛 / 大尾巴
-    "U": (184, 168, 232, 255),    # 薰衣草紫微阴影
-    "P": (253, 206, 222, 255),    # 软粉内耳 / 腮红
-    "H": (244, 132, 184, 255),    # 软粉小爱心 / 屏幕亮点
-    "C": (132, 94, 247, 255),     # 紫色点缀（咖啡杯套 / 屏幕代码）
-    "N": (208, 191, 255, 255),    # 淡紫高光 / 热气 / 按键光
-    "D": (52, 42, 82, 255),       # 笔记本屏幕深紫底
-    "M": (94, 80, 136, 255),      # 笔记本键盘灰紫
-    "T": (118, 102, 160, 255),    # 桌面边条
-}
-
-H_PX = 34
-SCALE = 3
+OUTLINE_COL = (146, 136, 176, 255)   # 原画柔灰紫描边
+EYE_COL = (112, 102, 140, 255)       # 原画灰紫眼睛色
+WHITE_COL = (255, 253, 255, 255)     # 原画纯白毛色
+LAV_COL = (212, 202, 246, 255)       # 原画薰衣草紫毛色
+LAV_DARK = (186, 173, 228, 255)
+PINK_COL = (252, 206, 222, 255)      # 原画软粉腮红
+HEART_COL = (244, 132, 184, 255)     # 软粉小爱心
+SCREEN_BG = (46, 36, 76, 255)        # 笔记本屏幕深紫
+DESK_COL = (118, 106, 158, 255)      # 桌面紫灰
+KEY_COL = (78, 66, 118, 255)         # 键盘紫灰
+CODE_A = (208, 192, 255, 255)
+CODE_B = (249, 156, 204, 255)
 
 
-def blank(w_px, h_px=H_PX):
-    return [["." for _ in range(w_px)] for _ in range(h_px)]
+def extract_or_load_base_cat():
+    """从原图精准去背提取原画本尊小猫（保留完整柔灰紫描边与蓬松大尾巴），并修圆脚底草叶缺口"""
+    if RAW_UPLOAD.exists():
+        im = Image.open(RAW_UPLOAD).convert("RGB").resize((362, 272), Image.Resampling.BILINEAR)
+        arr = np.array(im, dtype=np.int16)
+        H, W = arr.shape[:2]
+        R, G, B = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
 
+        # 精准区分蓝天、绿草、太阳黄（完整保护薰衣草紫毛与灰紫描边）
+        is_sky = (G - R > 16) & (B - G > 12) & (B > 150)
+        is_grass = (G - R > 8) & (G - B > 8) & (G > 100)
+        is_sun = (R > 195) & (G > 165) & (B < 150)
+        non_bg = ~(is_sky | is_grass | is_sun)
 
-def put(grid, x, y, ch):
-    if 0 <= y < len(grid) and 0 <= x < len(grid[0]):
-        grid[y][x] = ch
+        visited = np.zeros((H, W), dtype=bool)
+        main_fg = np.zeros((H, W), dtype=bool)
+        q = deque([(150, 172)])
+        visited[150, 172] = True
+        while q:
+            y, x = q.popleft()
+            main_fg[y, x] = True
+            for ny, nx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+                if 0 <= ny < H and 0 <= nx < W and not visited[ny, nx] and non_bg[ny, nx]:
+                    visited[ny, nx] = True
+                    q.append((ny, nx))
 
+        ys, xs = np.where(main_fg)
+        y0, y1 = max(0, ys.min() - 2), min(H, ys.max() + 3)
+        x0, x1 = max(0, xs.min() - 2), min(W, xs.max() + 3)
 
-def fill_rect(grid, x0, y0, x1, y1, ch):
-    for y in range(y0, y1 + 1):
-        for x in range(x0, x1 + 1):
-            put(grid, x, y, ch)
+        rgba = np.zeros((y1 - y0, x1 - x0, 4), dtype=np.uint8)
+        rgba[:, :, :3] = arr[y0:y1, x0:x1].astype(np.uint8)
+        rgba[:, :, 3] = (main_fg[y0:y1, x0:x1].astype(np.uint8)) * 255
 
-
-def draw_heart(grid, ox, oy):
-    pts = [
-        (1, 0), (3, 0),
-        (0, 1), (1, 1), (2, 1), (3, 1), (4, 1),
-        (1, 2), (2, 2), (3, 2),
-        (2, 3),
-    ]
-    for dx, dy in pts:
-        put(grid, ox + dx, oy + dy, "H")
-
-
-def auto_outline(grid, body_chars=("W", "V", "U", "P"), outline_char="O"):
-    """为角色主体自动补齐柔和 1px 像素描边，轮廓干净圆润无锯齿断口"""
-    h, w = len(grid), len(grid[0])
-    to_mark = []
-    for y in range(h):
-        for x in range(w):
-            if grid[y][x] == ".":
-                for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
-                    if 0 <= ny < h and 0 <= nx < w and grid[ny][nx] in body_chars:
-                        to_mark.append((x, y))
-                        break
-    for x, y in to_mark:
-        grid[y][x] = outline_char
-
-
-def draw_fluffy_head(grid, ox, oy, blink=False):
-    """
-    绘制神还原参考图的毛茸茸紫耳小白猫头部（宽约 24px，高 18px）
-    特征：左高右微倾大紫耳 + 粉内耳 + 左侧炸毛脸颊 + 右侧薰衣草紫长毛 + 竖椭圆眼 + 粉腮红 + w 嘴
-    """
-    # 1. 大大的圆润薰衣草紫耳朵（左耳 x=3..9, 右耳 x=14..21）
-    ear_rows = [
-        (0, [(5, 7)]),
-        (1, [(4, 8)]),
-        (2, [(3, 9), (16, 20)]),
-        (3, [(3, 10), (14, 21)]),
-        (4, [(3, 11), (13, 21)]),
-        (5, [(2, 21)]),
-        (6, [(2, 21)]),
-    ]
-    for dy, spans in ear_rows:
-        for x0, x1 in spans:
-            fill_rect(grid, ox + x0, oy + dy, ox + x1, oy + dy, "V")
-
-    # 软粉内耳（左耳稍高，右耳柔美倾斜，还原原图俏皮感）
-    fill_rect(grid, ox + 5, oy + 3, ox + 7, oy + 5, "P")
-    put(grid, ox + 6, oy + 2, "P")
-    fill_rect(grid, ox + 16, oy + 4, ox + 19, oy + 6, "P")
-    put(grid, ox + 18, oy + 3, "P")
-
-    # 2. 毛茸茸白脸主体 + 两侧炸毛尖角 + 右侧薰衣草紫背毛
-    face_rows = [
-        # (dy, white_spans, violet_spans)
-        (4,  [(9, 13)], []),
-        (5,  [(7, 15)], [(4, 6), (16, 20)]),
-        (6,  [(5, 16)], [(3, 4), (17, 21)]),
-        (7,  [(3, 17)], [(2, 2), (18, 21)]),
-        (8,  [(1, 17)], [(18, 21)]),            # 左脸第一撮炸毛！
-        (9,  [(0, 17)], [(18, 22)]),            # 左脸炸毛尖 + 右侧蓬松紫毛
-        (10, [(2, 17)], [(18, 22)]),
-        (11, [(1, 17)], [(18, 21)]),            # 左脸第二撮炸毛！
-        (12, [(3, 16)], [(17, 22)]),            # 右侧蓬松紫毛外扩
-        (13, [(4, 15)], [(16, 21)]),
-        (14, [(5, 14)], [(15, 20)]),
-    ]
-    for dy, w_spans, v_spans in face_rows:
-        for x0, x1 in v_spans:
-            fill_rect(grid, ox + x0, oy + dy, ox + x1, oy + dy, "V")
-        for x0, x1 in w_spans:
-            fill_rect(grid, ox + x0, oy + dy, ox + x1, oy + dy, "W")
-
-    # 3. 表情（竖椭圆呆萌眼 / 开心弯眼 + 软粉椭圆腮红 + w 嘴）
-    if blink:
-        fill_rect(grid, ox + 6, oy + 9, ox + 8, oy + 9, "E")
-        fill_rect(grid, ox + 13, oy + 9, ox + 15, oy + 9, "E")
-    else:
-        # 标志性竖直小椭圆眼（2×3 像素，上移 1px 与 w 嘴拉开呼吸间距）
-        fill_rect(grid, ox + 6, oy + 8, ox + 7, oy + 10, "E")
-        fill_rect(grid, ox + 13, oy + 8, ox + 14, oy + 10, "E")
-
-    # 软粉椭圆腮红（在眼下方偏外）
-    fill_rect(grid, ox + 3, oy + 11, ox + 5, oy + 12, "P")
-    fill_rect(grid, ox + 15, oy + 11, ox + 17, oy + 12, "P")
-
-    # 标志性软萌 w 小嘴（居中在眼之间下方，留出 1px 洁白间距）
-    put(grid, ox + 8, oy + 12, "E")
-    put(grid, ox + 9, oy + 13, "E")
-    put(grid, ox + 10, oy + 12, "E")
-    put(grid, ox + 11, oy + 13, "E")
-    put(grid, ox + 12, oy + 12, "E")
-
-
-def draw_fluffy_tail(grid, bx, by, pose=0):
-    """胖嘟嘟、毛茸茸的大薰衣草紫尾巴（随 pose 轻轻上下摇摆！）"""
-    # 相对尾根 (bx, by) 的胖弧形点集
-    if pose == 0:
-        spans = [
-            (0,  0, 2),
-            (-1, 1, 4),
-            (-2, 2, 5),
-            (-3, 2, 6),
-            (-4, 3, 7),
-            (-5, 4, 8),
-            (-6, 5, 8),
-            (-7, 6, 8),
-        ]
-    elif pose == 1:
-        spans = [
-            (0,  0, 2),
-            (-1, 1, 4),
-            (-2, 2, 6),
-            (-3, 3, 7),
-            (-4, 4, 8),
-            (-5, 5, 9),
-            (-6, 6, 9),
-            (-7, 7, 9),
-        ]
-    elif pose == 2:
-        spans = [
-            (0,  0, 2),
-            (-1, 1, 5),
-            (-2, 3, 7),
-            (-3, 4, 8),
-            (-4, 5, 9),
-            (-5, 6, 9),
-            (-6, 7, 9),
-        ]
-    else:
-        spans = [
-            (0,  0, 2),
-            (-1, 1, 4),
-            (-2, 2, 5),
-            (-3, 2, 6),
-            (-4, 3, 7),
-            (-5, 3, 7),
-            (-6, 4, 7),
-            (-7, 5, 7),
-        ]
-
-    for dy, x0, x1 in spans:
-        fill_rect(grid, bx + x0, by + dy, bx + x1, by + dy, "V")
-    # 尾根微阴影层次
-    put(grid, bx + 1, by, "U")
-    put(grid, bx + 2, by - 1, "U")
-
-
-def grid_to_img(grid, scale=SCALE):
-    h, w = len(grid), len(grid[0])
-    img = Image.new("RGBA", (w * scale, h * scale), (0, 0, 0, 0))
-    px = img.load()
-    for y in range(h):
-        for x in range(w):
-            color = PALETTE[grid[y][x]]
-            if color[3] == 0:
+        # 温和清理底部草叶遮挡留下的锯齿缺口：把脚底区域 (x=48..172, y=156..174) 修平并补一圈柔和描边
+        h_c, w_c = rgba.shape[:2]
+        foot_line = h_c - 7  # 脚底平齐线
+        for x in range(44, min(w_c, 176)):
+            col_alpha = np.where(rgba[:foot_line, x, 3] > 0)[0]
+            if len(col_alpha) == 0:
                 continue
-            for dy in range(scale):
-                for dx in range(scale):
-                    px[x * scale + dx, y * scale + dy] = color
-    return img
+            top_y = col_alpha[0]
+            if top_y > 140:
+                continue
+            # 填补脚底上方 18px 内被草叶咬掉的空白（用纯白或右侧淡紫补齐）
+            bot_y = col_alpha[-1]
+            if bot_y >= foot_line - 18:
+                fill_col = WHITE_COL if x < 154 else LAV_COL
+                for y in range(bot_y, foot_line):
+                    rgba[y, x] = fill_col
+                # 脚底温和描边（2px 粗，匹配原画手绘描边质感）
+                for y in range(foot_line, min(h_c, foot_line + 4)):
+                    rgba[y, x] = OUTLINE_COL
+                # 去掉 foot_line+4 以下多余的草尖残渣
+                if foot_line + 4 < h_c:
+                    rgba[foot_line + 4 :, x] = (0, 0, 0, 0)
+
+        # 清理边缘 1px 残留微偏绿像素，使其更融入深色与浅色背景
+        a_mask = rgba[:, :, 3] > 0
+        rg_diff = rgba[:, :, 1].astype(np.int16) - rgba[:, :, 0].astype(np.int16)
+        gb_diff = rgba[:, :, 1].astype(np.int16) - rgba[:, :, 2].astype(np.int16)
+        greenish = a_mask & (rg_diff > 3) & (gb_diff > 3)
+        rgba[greenish] = OUTLINE_COL
+
+        # 降采样到 2x 原生像素风尺寸（约 132x96，既保留原画全部神韵又线条干净利落）
+        base_im = Image.fromarray(rgba, "RGBA")
+        base_im.save(BASE_SPRITE_PATH)
+        return base_im
+
+    return Image.open(BASE_SPRITE_PATH).convert("RGBA")
 
 
-# 1. 新小猫原版坐姿摇尾巴动图（宽 36px，高 34px，脚底基线 y=31）
-def build_cute_cat():
-    w_px = 36
+def split_body_and_tail(base_im):
+    """将原画小猫平滑拆分为「身体」与「大紫尾巴」，便于尾巴独立摇摆！"""
+    arr = np.array(base_im)
+    H, W = arr.shape[:2]
+
+    # 观察 252x182 坐标系：尾巴在右下方 x >= 173, y >= 86 区域
+    # 使用斜切线把尾根优雅分开，保留一小段重叠区防旋转露缝
+    yy, xx = np.mgrid[0:H, 0:W]
+    tail_region = (xx >= 175) & (yy >= 84) & ((xx - 175) * 0.9 + (yy - 148) * 0.15 >= -4)
+    # 身体保留到尾根内侧，去掉尾巴主段
+    body_arr = arr.copy()
+    cut_tail = (xx >= 180) & (yy >= 84)
+    body_arr[cut_tail] = (0, 0, 0, 0)
+
+    tail_arr = np.zeros_like(arr)
+    tail_mask = tail_region & (arr[:, :, 3] > 0)
+    tail_arr[tail_mask] = arr[tail_mask]
+
+    return Image.fromarray(body_arr, "RGBA"), Image.fromarray(tail_arr, "RGBA")
+
+
+def make_blink_body(body_im):
+    """在原画小猫身体上制作温柔闭眼版本（把原画两只竖眼填白并画上原画同色系弯弯笑眼）"""
+    im = body_im.copy()
+    arr = np.array(im)
+    # 原画左眼大致在 x=56..78, y=68..96；右眼大致在 x=104..124, y=72..98
+    # 精准识别这两个框内的灰紫眼珠像素并替换为纯白，再画柔美圆润的闭眼微弧
+    for (x0, x1, y0, y1) in [(52, 82, 64, 98), (100, 128, 68, 100)]:
+        sub = arr[y0:y1, x0:x1]
+        r, g, b, a = sub[:, :, 0], sub[:, :, 1], sub[:, :, 2], sub[:, :, 3]
+        # 彻底擦除原画眼珠及其抗锯齿淡灰边缘（保留纯白底与外侧粉腮红）
+        is_eye = (a > 0) & (r < 232) & (g < 228) & ((r.astype(np.int16) - b.astype(np.int16)) < 16)
+        sub[is_eye] = WHITE_COL
+        arr[y0:y1, x0:x1] = sub
+
+    out = Image.fromarray(arr, "RGBA")
+    draw = ImageDraw.Draw(out)
+    # 原画粗细同款温柔微笑弯眼（带轻微歪头倾斜）
+    draw.arc([58, 79, 77, 93], start=195, end=345, fill=EYE_COL, width=4)
+    draw.arc([104, 82, 123, 96], start=195, end=345, fill=EYE_COL, width=4)
+    return out
+
+
+def draw_soft_heart(canvas, cx, cy, s=1.0):
+    """在原画小猫头顶画一颗同画风柔和手绘小粉爱心"""
+    draw = ImageDraw.Draw(canvas)
+    r = max(2, int(round(4.5 * s)))
+    # 两个圆 + 下方三角形组成圆润饱满爱心
+    draw.ellipse([cx - r * 2 + 1, cy - r, cx + 1, cy + r], fill=HEART_COL)
+    draw.ellipse([cx - 1, cy - r, cx + r * 2 - 1, cy + r], fill=HEART_COL)
+    draw.polygon(
+        [(cx - r * 2 + 1, cy + 1), (cx + r * 2 - 1, cy + 1), (cx, cy + int(r * 2.2))],
+        fill=HEART_COL,
+    )
+
+
+def rotate_tail_around_pivot(tail_im, angle_deg, pivot=(177, 152)):
+    """绕尾根精准旋转原画大紫尾巴"""
+    w, h = tail_im.size
+    # 扩展画布避免旋转裁切
+    pad = 40
+    big = Image.new("RGBA", (w + pad * 2, h + pad * 2), (0, 0, 0, 0))
+    big.paste(tail_im, (pad, pad))
+    rot = big.rotate(
+        angle_deg,
+        resample=Image.Resampling.BILINEAR,
+        center=(pivot[0] + pad, pivot[1] + pad),
+    )
+    return rot, pad
+
+
+def compose_cat(body_im, tail_im, tail_angle=0.0, bounce_y=0, heart_offset=None, out_size=(280, 232), paste_xy=(14, 42)):
+    """把原画身体与旋转后的大紫尾巴无缝合成到高分辨率画布"""
+    canvas = Image.new("RGBA", out_size, (0, 0, 0, 0))
+    rot_tail, pad = rotate_tail_around_pivot(tail_im, tail_angle)
+    tx = paste_xy[0] - pad
+    ty = paste_xy[1] - pad - bounce_y
+    canvas.alpha_composite(rot_tail, (tx, ty))
+    canvas.alpha_composite(body_im, (paste_xy[0], paste_xy[1] - bounce_y))
+    if heart_offset is not None:
+        hx, hy, hs = heart_offset
+        draw_soft_heart(canvas, hx, hy, hs)
+    return canvas
+
+
+def to_gif_frame(rgba_im, target_h=102):
+    """高质量透明底缩放并量化为干净 GIF 帧（保留原画柔和感、零杂边）"""
+    w, h = rgba_im.size
+    target_w = int(round(w * (target_h / h)))
+    resized = rgba_im.resize((target_w, target_h), Image.Resampling.LANCZOS)
+
+    # 清除极低透明度的半透明灰边，确保在 GitHub 深浅双背景下轮廓干净利落
+    arr = np.array(resized)
+    alpha = arr[:, :, 3]
+    arr[alpha < 110] = (0, 0, 0, 0)
+    arr[alpha >= 110, 3] = 255
+    clean = Image.fromarray(arr, "RGBA")
+
+    # 转为带精确透明色槽 0 的 P 模式调色板，避免 GIF 出现黑边或抖动噪点
+    rgb = clean.convert("RGB")
+    quant = rgb.quantize(colors=254, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    q_arr = np.array(quant, dtype=np.uint8)
+    pal = quant.getpalette()[: 254 * 3]
+    # 把索引 0 留给透明，其余全部 +1
+    new_arr = np.where(arr[:, :, 3] == 0, 0, q_arr + 1).astype(np.uint8)
+    new_pal = [0, 0, 0] + pal + [0] * (256 * 3 - 3 - len(pal))
+    out = Image.fromarray(new_arr, mode="P")
+    out.putpalette(new_pal)
+    return out
+
+
+# 1. 原画本尊坐姿摇大紫尾巴 + 眨眼 + 冒爱心动图
+def build_cute_cat(body_open, body_blink, tail_im):
     specs = [
-        (0, False, 0, None, 250),
-        (0, False, 1, None, 230),
-        (1, False, 2, 3,    220),
-        (1, False, 1, 2,    220),
-        (0, True,  0, 1,    270),
-        (0, False, 3, None, 230),
-        (0, False, 0, None, 250),
-        (1, False, 1, None, 210),
-        (0, False, 2, None, 230),
-        (0, False, 1, None, 230),
+        # (blink, tail_angle, bounce_y, heart(x,y,s) or None, dur_ms)
+        (False,  0.0, 0, None,           220),
+        (False,  5.5, 0, None,           200),
+        (False,  9.5, 3, (124, 34, 0.9), 200),
+        (False,  5.0, 4, (126, 24, 1.1), 200),
+        (True,   0.0, 2, (124, 16, 1.0), 260),  # 温柔闭眼 + 软粉爱心
+        (False, -5.0, 0, None,           210),
+        (False, -7.5, 0, None,           210),
+        (False, -3.5, 2, None,           200),
+        (False,  2.5, 3, None,           200),
+        (False,  4.0, 1, None,           210),
     ]
     frames, durations = [], []
-    for bounce, blink, tail_pose, hy, dur in specs:
-        grid = blank(w_px, H_PX)
-        ox = 3
-        oy = 10 - bounce
-
-        # 胖嘟嘟大紫尾巴先画
-        draw_fluffy_tail(grid, bx=ox + 20, by=oy + 19, pose=tail_pose)
-
-        # 坐姿白身子 + 右侧紫毛长背 + 软萌三段小短腿（严格还原原图坐姿！）
-        body_rows = [
-            (15, [(5, 16)], [(17, 20)]),
-            (16, [(4, 16)], [(17, 20)]),
-            (17, [(4, 17)], [(18, 21)]),
-            (18, [(4, 17)], [(18, 21)]),
-            (19, [(4, 18)], [(19, 21)]),
-            (20, [(4, 18)], [(19, 20)]),
-        ]
-        for dy, w_spans, v_spans in body_rows:
-            for x0, x1 in v_spans:
-                fill_rect(grid, ox + x0, oy + dy, ox + x1, oy + dy, "V")
-            for x0, x1 in w_spans:
-                fill_rect(grid, ox + x0, oy + dy, ox + x1, oy + dy, "W")
-
-        # 头部压在身体上
-        draw_fluffy_head(grid, ox=ox, oy=oy, blink=blink)
-
-        # 自动补全温柔的 1px 灰紫像素描边
-        auto_outline(grid)
-
-        # 还原原图可爱的小短腿分叉描边细节
-        put(grid, ox + 9, oy + 19, "O")
-        put(grid, ox + 9, oy + 20, "O")
-        put(grid, ox + 14, oy + 19, "O")
-        put(grid, ox + 14, oy + 20, "O")
-
-        if hy is not None:
-            draw_heart(grid, ox + 10, hy)
-
-        frames.append(grid_to_img(grid))
+    for blink, ang, by, heart, dur in specs:
+        body = body_blink if blink else body_open
+        comp = compose_cat(body, tail_im, tail_angle=ang, bounce_y=by, heart_offset=heart)
+        frames.append(to_gif_frame(comp, target_h=102))
         durations.append(dur)
 
     out_gif = ASSETS_DIR / "cute-cat.gif"
@@ -271,109 +242,92 @@ def build_cute_cat():
     print(f"Generated {out_gif} ({out_gif.stat().st_size} bytes)")
 
 
-# 2. 同款毛茸茸紫耳小白猫敲代码动图（宽 44px，高 34px，桌底基线 y=31）
-def build_coding_cat():
-    w_px = 44
+# 2. 同一只原画小猫本尊敲代码动图（同画风柔和紫笔记本 + 左右软萌小白爪拍键盘）
+def draw_coding_desk_overlay(canvas, left_up=False, right_up=False, key_flash=0, code_phase=0):
+    draw = ImageDraw.Draw(canvas)
+    W, H = canvas.size
+    # 桌面底边精准落在 y=214..225（与原画坐姿小猫脚底基线 y=220 完全齐平！）
+    desk_y = 212
+    draw.rounded_rectangle([10, desk_y, W - 10, desk_y + 13], radius=5, fill=DESK_COL, outline=OUTLINE_COL, width=4)
+
+    # 左侧同画风柔灰紫描边发光笔记本屏幕（斜放一点，不挡小猫萌脸！）
+    lx0, ly0, lx1, ly1 = 16, 134, 88, desk_y + 2
+    draw.rounded_rectangle([lx0, ly0, lx1, ly1], radius=10, fill=SCREEN_BG, outline=OUTLINE_COL, width=5)
+    # 屏幕内跳动的紫色/软粉代码行
+    code_sets = [
+        [(28, 150, 74, CODE_A), (28, 166, 62, CODE_B), (28, 182, 72, LAV_COL), (28, 196, 54, CODE_A)],
+        [(28, 150, 60, LAV_COL), (28, 166, 75, CODE_A), (28, 182, 56, CODE_B), (28, 196, 70, LAV_COL)],
+        [(28, 150, 72, CODE_B), (28, 166, 58, LAV_COL), (28, 182, 75, CODE_A), (28, 196, 62, CODE_B)],
+    ]
+    for x_a, y_a, x_b, col in code_sets[code_phase % 3]:
+        draw.rounded_rectangle([x_a, y_a, x_b, y_a + 7], radius=3, fill=col)
+
+    # 键盘放在小猫正前方（x=94..222, y=194..214）
+    kx0, ky0, kx1, ky1 = 94, 194, 224, desk_y + 2
+    draw.rounded_rectangle([kx0, ky0, kx1, ky1], radius=7, fill=KEY_COL, outline=OUTLINE_COL, width=4)
+    for idx, kx in enumerate(range(106, 214, 14)):
+        kcol = SCREEN_BG
+        if key_flash == 1 and idx in (1, 2):
+            kcol = CODE_B
+        elif key_flash == 2 and idx in (5, 6):
+            kcol = CODE_A
+        elif key_flash == 3 and idx in (1, 4, 6):
+            kcol = CODE_B if idx != 4 else CODE_A
+        draw.rounded_rectangle([kx, 201, kx + 9, 208], radius=2, fill=kcol)
+
+    # Bongo Cat 式左右软萌小白爪（原画同款柔灰紫描边 + 软粉肉垫！）
+    # 左爪
+    if left_up:
+        draw.rounded_rectangle([114, 164, 144, 188], radius=12, fill=WHITE_COL, outline=OUTLINE_COL, width=5)
+        draw.ellipse([123, 173, 135, 182], fill=PINK_COL)
+    else:
+        draw.rounded_rectangle([114, 184, 144, 206], radius=11, fill=WHITE_COL, outline=OUTLINE_COL, width=5)
+
+    # 右爪
+    if right_up:
+        draw.rounded_rectangle([176, 164, 206, 188], radius=12, fill=WHITE_COL, outline=OUTLINE_COL, width=5)
+        draw.ellipse([185, 173, 197, 182], fill=PINK_COL)
+    else:
+        draw.rounded_rectangle([176, 184, 206, 206], radius=11, fill=WHITE_COL, outline=OUTLINE_COL, width=5)
+
+    # 屏幕上方飘浮的两颗小代码火花
+    sparks = [
+        [(36, 118, CODE_A), (56, 108, CODE_B)],
+        [(30, 106, LAV_COL), (52, 96, CODE_A), (64, 116, CODE_B)],
+        [(40, 94, CODE_B), (62, 106, LAV_COL)],
+    ]
+    for sx, sy, scol in sparks[code_phase % 3]:
+        draw.rounded_rectangle([sx, sy, sx + 8, sy + 8], radius=2, fill=scol)
+
+
+def build_coding_cat(body_open, body_blink, tail_im):
     specs = [
-        # head_dy, blink, tail, left_up, right_up, flash, code_p, spark, heart_y, dur
-        (0, False, 0, True,  False, 2, 0, 1, None, 145),
-        (0, False, 1, False, True,  1, 1, 2, None, 145),
-        (1, False, 2, True,  False, 2, 2, 3, None, 145),
-        (0, False, 1, False, True,  1, 0, 1, None, 145),
-        (0, False, 0, True,  False, 2, 1, 2, 2,    155),
-        (1, True,  3, False, False, 3, 2, 3, 1,    220),
-        (0, False, 0, False, True,  1, 0, 1, 1,    155),
-        (0, False, 1, True,  False, 2, 1, 2, None, 145),
-        (1, False, 2, False, True,  1, 2, 3, None, 145),
-        (0, False, 1, True,  False, 2, 0, 0, None, 145),
+        # (blink, tail_ang, bounce_y, left_up, right_up, flash, code_p, heart, dur)
+        (False,  0.0, 0, True,  False, 2, 0, None,           145),
+        (False,  5.0, 0, False, True,  1, 1, None,           145),
+        (False,  8.5, 3, True,  False, 2, 2, None,           145),
+        (False,  4.0, 0, False, True,  1, 0, None,           145),
+        (False,  0.0, 2, True,  False, 2, 1, (166, 28, 0.9), 155),
+        (True,  -5.5, 4, False, False, 3, 2, (168, 18, 1.1), 220),
+        (False, -3.0, 1, False, True,  1, 0, (166, 14, 0.9), 155),
+        (False,  2.5, 0, True,  False, 2, 1, None,           145),
+        (False,  6.5, 3, False, True,  1, 2, None,           145),
+        (False,  3.0, 0, True,  False, 2, 0, None,           145),
     ]
     frames, durations = [], []
-    for head_dy, blink, tail_pose, left_up, right_up, flash, code_p, spark, hy, dur in specs:
-        grid = blank(w_px, H_PX)
-        ox = 11
-        oy = 6 + head_dy
-
-        # 胖大紫尾巴在右侧跟着节奏摇摆
-        draw_fluffy_tail(grid, bx=ox + 20, by=26, pose=tail_pose)
-
-        # 上半身坐在桌子后面
-        for dy in range(15, 22):
-            fill_rect(grid, ox + 5, oy + dy, ox + 17, oy + dy, "W")
-            fill_rect(grid, ox + 18, oy + dy, ox + 20, oy + dy, "V")
-
-        draw_fluffy_head(grid, ox=ox, oy=oy, blink=blink)
-        auto_outline(grid)
-
-        # 桌面与柔和紫笔记本电脑（桌底稳稳落在 y=31，与 cute-cat 完美齐平！）
-        fill_rect(grid, 2, 29, 41, 29, "O")
-        fill_rect(grid, 3, 30, 40, 30, "T")
-        fill_rect(grid, 2, 31, 41, 31, "O")
-
-        # 左侧微发光紫色笔记本屏幕（x=3..12, y=18..28）
-        fill_rect(grid, 3, 18, 12, 28, "O")
-        fill_rect(grid, 4, 19, 11, 27, "D")
-        if code_p % 3 == 0:
-            fill_rect(grid, 5, 20, 10, 20, "N")
-            fill_rect(grid, 5, 22, 8, 22, "H")
-            fill_rect(grid, 5, 24, 10, 24, "V")
-        elif code_p % 3 == 1:
-            fill_rect(grid, 5, 20, 8, 20, "V")
-            fill_rect(grid, 5, 22, 10, 22, "N")
-            fill_rect(grid, 5, 24, 7, 24, "H")
-        else:
-            fill_rect(grid, 5, 20, 10, 20, "H")
-            fill_rect(grid, 5, 22, 7, 22, "V")
-            fill_rect(grid, 5, 24, 10, 24, "N")
-
-        # 机械键盘（小猫正前方，x=13..31, y=26..28）
-        fill_rect(grid, 13, 26, 31, 28, "O")
-        fill_rect(grid, 14, 27, 30, 27, "M")
-        for kx in (15, 17, 19, 21, 23, 25, 27, 29):
-            put(grid, kx, 27, "D")
-        if flash == 1:
-            put(grid, 16, 27, "N")
-            put(grid, 18, 27, "H")
-        elif flash == 2:
-            put(grid, 26, 27, "N")
-            put(grid, 28, 27, "H")
-        elif flash == 3:
-            put(grid, 16, 27, "H")
-            put(grid, 22, 27, "N")
-            put(grid, 28, 27, "H")
-
-        # 左右软萌小白爪交替敲键盘
-        if left_up:
-            fill_rect(grid, 17, 22, 20, 24, "O")
-            fill_rect(grid, 18, 23, 19, 23, "W")
-            put(grid, 18, 24, "P")
-        else:
-            fill_rect(grid, 17, 25, 20, 27, "O")
-            fill_rect(grid, 18, 26, 19, 26, "W")
-
-        if right_up:
-            fill_rect(grid, 24, 22, 27, 24, "O")
-            fill_rect(grid, 25, 23, 26, 23, "W")
-            put(grid, 26, 24, "P")
-        else:
-            fill_rect(grid, 24, 25, 27, 27, "O")
-            fill_rect(grid, 25, 26, 26, 26, "W")
-
-        # 屏幕上方飘动的小代码火花
-        if spark == 1:
-            put(grid, 6, 15, "N")
-            put(grid, 9, 14, "H")
-        elif spark == 2:
-            put(grid, 5, 13, "V")
-            put(grid, 8, 12, "N")
-            put(grid, 7, 15, "H")
-        elif spark == 3:
-            put(grid, 6, 11, "H")
-            put(grid, 9, 13, "V")
-
-        if hy is not None:
-            draw_heart(grid, ox + 9, hy)
-
-        frames.append(grid_to_img(grid))
+    for blink, ang, by, lu, ru, flash, cp, heart, dur in specs:
+        body = body_blink if blink else body_open
+        comp = compose_cat(
+            body,
+            tail_im,
+            tail_angle=ang,
+            bounce_y=by,
+            heart_offset=heart,
+            out_size=(348, 232),
+            paste_xy=(66, 36),
+        )
+        draw_coding_desk_overlay(comp, left_up=lu, right_up=ru, key_flash=flash, code_phase=cp)
+        frames.append(to_gif_frame(comp, target_h=102))
         durations.append(dur)
 
     out_gif = ASSETS_DIR / "coding-cat.gif"
@@ -389,65 +343,35 @@ def build_coding_cat():
     print(f"Generated {out_gif} ({out_gif.stat().st_size} bytes)")
 
 
-# 3. 同像素比例、同柔和描边、同基线（y=31）的冒紫气热咖啡杯
+# 3. 同步画风的柔灰紫描边冒热气咖啡杯（同 102px 高度，杯底精准对齐基线）
 def build_pixel_coffee():
-    w_px = 18
-    steam_phases = [
-        [(6, 16), (7, 14), (6, 12), (11, 17), (10, 15), (11, 13)],
-        [(7, 15), (6, 13), (7, 11), (10, 16), (11, 14), (10, 12)],
-        [(6, 14), (7, 12), (6, 10), (11, 15), (10, 13), (11, 11)],
-        [(7, 16), (6, 14), (7, 12), (10, 17), (11, 15), (10, 13)],
-        [(6, 15), (7, 13), (6, 11), (11, 16), (10, 14), (11, 12)],
-        [(7, 14), (6, 12), (7, 10), (10, 15), (11, 13), (10, 11)],
-        [(6, 16), (7, 14), (6, 12), (11, 17), (10, 15), (11, 13)],
-        [(7, 15), (6, 13), (7, 11), (10, 16), (11, 14), (10, 12)],
-    ]
+    W, H = 136, 232
+    steam_offsets = [0, -6, -12, -4, -10, -16, -2, -8]
     frames, durations = [], []
-    for steam in steam_phases:
-        grid = blank(w_px, H_PX)
-        for idx, (sx, sy) in enumerate(steam):
-            put(grid, sx, sy, "N" if idx % 3 == 0 else ("V" if idx % 3 == 1 else "P"))
+    for idx, dy in enumerate(steam_offsets):
+        canvas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(canvas)
 
-        # 杯口 y=20，杯底托盘 y=31（与两只新小猫完美齐平）
-        fill_rect(grid, 4, 20, 12, 20, "O")
-        fill_rect(grid, 5, 21, 11, 21, "D")
-        put(grid, 6, 21, "M")
-        put(grid, 7, 21, "M")
+        # 三缕飘升的淡紫白柔和热气
+        for sx, phase_shift, col in [(50, 0, CODE_A), (68, -6, LAV_COL), (84, 3, PINK_COL)]:
+            y_base = 128 + dy + phase_shift
+            draw.rounded_rectangle([sx, y_base, sx + 7, y_base + 14], radius=3, fill=col)
+            draw.rounded_rectangle([sx + 4, y_base - 18, sx + 10, y_base - 6], radius=3, fill=col)
 
-        fill_rect(grid, 4, 21, 4, 29, "O")
-        fill_rect(grid, 12, 21, 12, 29, "O")
-        fill_rect(grid, 5, 22, 11, 29, "W")
-        fill_rect(grid, 10, 22, 11, 29, "V")
-        fill_rect(grid, 5, 24, 11, 27, "V")
-        fill_rect(grid, 10, 24, 11, 27, "U")
-        # 杯身小粉心
-        put(grid, 7, 25, "H")
-        put(grid, 9, 25, "H")
-        put(grid, 8, 26, "H")
+        # 圆润杯把
+        draw.rounded_rectangle([88, 162, 114, 200], radius=14, fill=(0, 0, 0, 0), outline=OUTLINE_COL, width=6)
 
-        # 杯把
-        put(grid, 13, 23, "O")
-        put(grid, 14, 23, "O")
-        put(grid, 15, 24, "O")
-        put(grid, 15, 25, "O")
-        put(grid, 15, 26, "O")
-        put(grid, 14, 27, "O")
-        put(grid, 13, 27, "O")
-        put(grid, 13, 24, "W")
-        put(grid, 14, 24, "W")
-        put(grid, 14, 25, "V")
-        put(grid, 14, 26, "V")
-        put(grid, 13, 26, "W")
+        # 奶白杯身（杯底落在 y=218，托盘 y=224 与猫脚/桌底完美齐平！）
+        draw.rounded_rectangle([32, 146, 98, 218], radius=14, fill=WHITE_COL, outline=OUTLINE_COL, width=6)
+        # 薰衣草紫杯套 + 软粉小心心
+        draw.rectangle([38, 170, 92, 198], fill=LAV_COL)
+        draw_soft_heart(canvas, 65, 182, s=1.15)
+        # 杯口咖啡面
+        draw.rounded_rectangle([38, 151, 92, 160], radius=4, fill=SCREEN_BG)
+        # 小托盘
+        draw.rounded_rectangle([20, 214, 112, 225], radius=5, fill=LAV_COL, outline=OUTLINE_COL, width=5)
 
-        # 托盘（y=30..31）
-        fill_rect(grid, 3, 30, 13, 30, "V")
-        put(grid, 3, 30, "O")
-        put(grid, 13, 30, "O")
-        fill_rect(grid, 5, 30, 11, 30, "W")
-        put(grid, 11, 30, "V")
-        fill_rect(grid, 2, 31, 14, 31, "O")
-
-        frames.append(grid_to_img(grid))
+        frames.append(to_gif_frame(canvas, target_h=102))
         durations.append(220)
 
     out_gif = ASSETS_DIR / "pixel-coffee.gif"
@@ -464,8 +388,12 @@ def build_pixel_coffee():
 
 
 def main():
-    build_cute_cat()
-    build_coding_cat()
+    base_im = extract_or_load_base_cat()
+    body_open, tail_im = split_body_and_tail(base_im)
+    body_blink = make_blink_body(body_open)
+
+    build_cute_cat(body_open, body_blink, tail_im)
+    build_coding_cat(body_open, body_blink, tail_im)
     build_pixel_coffee()
 
 
