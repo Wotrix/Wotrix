@@ -513,7 +513,7 @@ function main() {
       path.join(ASSETS_DIR, `card-tongjia-${mode}.svg`),
       renderProjectCard(t, {
         title: "桐家输入法",
-        desc: "Windows 开源中文与离线语音输入法",
+        desc: "现代开源中文与语音输入法",
         iconDataUri: tongjiaIconUri,
       }),
       "utf8"
